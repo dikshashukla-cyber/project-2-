@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Music Generator - CodeAlpha Task 3</title>
+    <!-- Tone.js Web Audio Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --accent: #06b6d4;
+            --accent-hover: #0891b2;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .card {
+            background: var(--card-bg);
+            padding: 2.5rem;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            max-width: 480px;
+            width: 90%;
+            border: 1px solid #334155;
+        }
+
+        h1 {
+            color: var(--accent);
+            font-size: 1.8rem;
+            margin-bottom: 0.5rem;
+        }
+
+        p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .input-group {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #0f172a;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            border: 1px solid #334155;
+        }
+
+        label {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        select {
+            background: transparent;
+            color: var(--accent);
+            border: none;
+            font-size: 0.95rem;
+            font-weight: 600;
+            outline: none;
+            cursor: pointer;
+        }
+
+        select option {
+            background: var(--card-bg);
+            color: var(--text);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        button {
+            flex: 1;
+            background-color: var(--accent);
+            color: #0f172a;
+            border: none;
+            padding: 12px 20px;
+            font-size: 1rem;
+            font-weight: 700;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        button:hover {
+            background-color: var(--accent-hover);
+            transform: translateY(-2px);
+        }
+
+        button.secondary {
+            background-color: transparent;
+            color: var(--text);
+            border: 1px solid #475569;
+        }
+
+        button.secondary:hover {
+            background-color: #334155;
+        }
+
+        .visualizer {
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            gap: 6px;
+            height: 60px;
+            margin-top: 1rem;
+            padding: 10px;
+            background: #0f172a;
+            border-radius: 8px;
+        }
+
+        .bar {
+            width: 10px;
+            background-color: var(--accent);
+            height: 15%;
+            border-radius: 4px;
+            transition: height 0.1s ease;
+        }
+
+        .note-display {
+            margin-top: 1rem;
+            font-family: monospace;
+            font-size: 0.9rem;
+            color: var(--accent);
+            min-height: 1.2rem;
+            word-wrap: break-word;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>AI Music Generator</h1>
+    <p>CodeAlpha Task 3: In-Browser Algorithmic Music Composition</p>
+
+    <div class="controls">
+        <div class="input-group">
+            <label for="genre">Musical Style:</label>
+            <select id="genre">
+                <option value="classical">Classical (Major Scale)</option>
+                <option value="jazz">Jazz (Pentatonic Minor)</option>
+                <option value="ambient">Ambient (Dorian Mode)</option>
+            </select>
+        </div>
+
+        <div class="btn-group">
+            <button id="play-btn" onclick="generateAndPlay()">Generate & Play</button>
+            <button id="stop-btn" class="secondary" onclick="stopMusic()">Stop</button>
+        </div>
+    </div>
+
+    <div class="visualizer" id="visualizer">
+        <div class="bar"></div>
+        <div class="bar"></div>
+        <div class="bar"></div>
+        <div class="bar"></div>
+        <div class="bar"></div>
+        <div class="bar"></div>
+        <div class="bar"></div>
+        <div class="bar"></div>
+    </div>
+
+    <div class="note-display" id="note-display">Click "Generate & Play" to start</div>
+</div>
+
+<script>
+    // Scale definitions mimicking training sets
+    const SCALES = {
+        classical: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'],
+        jazz: ['C4', 'Eb4', 'F4', 'Gb4', 'G4', 'Bb4', 'C5'],
+        ambient: ['D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5']
+    };
+
+    // Transition probabilities simulating Markov chain state machine
+    const TRANSITIONS = {
+        0: [0, 1, 2],
+        1: [0, 1, 2, 3],
+        2: [1, 2, 3, 4],
+        3: [2, 3, 4, 5],
+        4: [3, 4, 5, 6],
+        5: [4, 5, 6, 7],
+        6: [5, 6, 7],
+        7: [5, 6, 7]
+    };
+
+    let synth = null;
+    let sequenceLoop = null;
+    let isPlaying = false;
+
+    async function initSynth() {
+        if (!synth) {
+            synth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: "triangle" },
+                envelope: { attack: 0.05, decay: 0.2, sustain: 0.3, release: 1 }
+            }).toDestination();
+        }
+    }
+
+    function generateSequence(scaleKey, length = 16) {
+        const scale = SCALES[scaleKey];
+        let currentIndex = Math.floor(Math.random() * scale.length);
+        const sequence = [];
+
+        for (let i = 0; i < length; i++) {
+            sequence.push(scale[currentIndex]);
+            const nextOptions = TRANSITIONS[currentIndex] || [0, 1, 2, 3];
+            currentIndex = nextOptions[Math.floor(Math.random() * nextOptions.length)];
+        }
+        return sequence;
+    }
+
+    async function generateAndPlay() {
+        await Tone.start();
+        await initSynth();
+
+        if (isPlaying) stopMusic();
+
+        const genre = document.getElementById('genre').value;
+        const notes = generateSequence(genre, 16);
+        
+        document.getElementById('note-display').innerText = "Sequence: " + notes.join(" ");
+        
+        let step = 0;
+        isPlaying = true;
+
+        const bars = document.querySelectorAll('.bar');
+
+        sequenceLoop = new Tone.Loop((time) => {
+            const currentNote = notes[step % notes.length];
+            synth.triggerAttackRelease(currentNote, "8n", time);
+
+            Tone.Draw.schedule(() => {
+                bars.forEach(bar => {
+                    bar.style.height = Math.floor(Math.random() * 85 + 15) + '%';
+                });
+            }, time);
+
+            step++;
+        }, "4n").start(0);
+
+        Tone.Transport.bpm.value = genre === 'jazz' ? 110 : (genre === 'ambient' ? 80 : 120);
+        Tone.Transport.start();
+    }
+
+    function stopMusic() {
+        if (sequenceLoop) {
+            sequenceLoop.dispose();
+            sequenceLoop = null;
+        }
+        Tone.Transport.stop();
+        isPlaying = false;
+        
+        document.querySelectorAll('.bar').forEach(bar => bar.style.height = '15%');
+        document.getElementById('note-display').innerText = "Stopped";
+    }
+</script>
+
+</body>
+</html>
